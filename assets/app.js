@@ -262,68 +262,134 @@
   /* ------------------------------------------------------------------ */
   /* تبويب سلسلة جديدة                                                   */
   /* ------------------------------------------------------------------ */
+  function episodesHtml(eps, note) {
+    var h = note ? '<p class="small muted">' + esc(note) + '</p>' : "";
+    h += '<div class="card"><h3>الحلقات الـ١٢</h3>';
+    eps.forEach(function (ep) {
+      h += '<div class="ep"><div class="num">' + ar(ep.index) + '</div><div class="t">' +
+        '<b>' + esc(ep.title) + '</b>' +
+        '<span>' + esc(ep.topic) + ' · الدرس رقم ' + ar(ep.lesson_no) + '</span>' +
+        '<span class="small muted">' + esc(ep.captions.filter(function (c) { return c; }).join(" / ")) + '</span>' +
+        '</div></div>';
+    });
+    return h + '</div>';
+  }
+
   function renderNewTab() {
     $("#panel-new").innerHTML =
       '<div class="card"><h2>سلسلة جديدة</h2>' +
-      '<p>اكتب موضوع السلسلة، والأداة تطلّع هيكل ١٢ حلقة × ٦ مشاهد بصفوف فاضية TODO — نفس اللي بيعمله ' +
-      '<span class="ltr">--scaffold</span> في الأداة الأصلية. بعد كده تفتح الملف، تملأ الـTODO، وترجع تبني الشيت.</p>' +
-      '<label class="field"><span>موضوع السلسلة</span>' +
-      '<input id="topic" type="text" placeholder="مثال: أساسيات الكهرباء والطاقة الشمسية" autocomplete="off"></label>' +
-      '<div class="btn-row"><button class="btn btn-primary" id="gen" type="button">اعمل الهيكل</button></div>' +
+      '<p>اختار السلسلة الجاهزة، أو اكتب موضوع والسلسلة تتولد ١٢ حلقة حقيقية: عناوين ومواضيع وكابشنات ' +
+      'وحركة لكل مشهد — بمحتوى كامل. الشيت بيطلع بنفس شكل <span class="ltr">data/series-data.js</span> ' +
+      'عشان الـplanner والشيت يشتغلوا عليه من غير أي تغيير.</p>' +
+      '<label class="field"><span>نوع السلسلة</span>' +
+      '<select id="series-mode">' +
+        '<option value="preset">أساسيات الكهرباء والطاقة الشمسية — سلسلة جاهزة</option>' +
+        '<option value="topic">سلسلة جديدة من موضوع</option>' +
+      '</select></label>' +
+      '<div id="topic-box" hidden>' +
+        '<label class="field"><span>موضوع السلسلة</span>' +
+        '<input id="topic" type="text" placeholder="مثال: البطاريات، الإنفرترات، حساب الأحمال" autocomplete="off"></label>' +
+        '<div class="btn-row"><button class="btn btn-primary" id="gen" type="button">اعمل السلسلة</button></div>' +
+      '</div>' +
       '<div id="new-out"></div></div>';
 
-    function generate() {
-      var topic = $("#topic").value.trim();
-      if (!topic) { toast("اكتب موضوع السلسلة الأول"); $("#topic").focus(); return; }
-      var raw = SC.scaffold(topic);
+    var mode = $("#series-mode"), box = $("#topic-box");
+
+    function downloadButtons(prefix, data, series, rows) {
+      var id = prefix + "-xlsx";
+      return '<div class="btn-row">' +
+        '<button class="btn btn-gold" id="' + id + '" type="button">نزّل السلسلة (xlsx)</button>' +
+        '<button class="btn btn-ghost" id="' + prefix + '-json" type="button">نزّل السلسلة (JSON)</button></div>';
+    }
+
+    function wireDownloads(prefix, data, series, rows, baseName) {
+      var x = document.getElementById(prefix + "-xlsx");
+      var j = document.getElementById(prefix + "-json");
+      if (x) x.addEventListener("click", function () {
+        downloadSheet(series, rows, baseName + ".xlsx");
+      });
+      if (j) j.addEventListener("click", function () {
+        downloadJson(data, baseName + ".json");
+      });
+    }
+
+    function showPreset() {
       var out = $("#new-out");
       try {
-        var s = PL.load(raw);
+        var s = PL.load(window.SPS_DATA);
         var rows = PL.plan(s);
-        state.scaffold = { raw: raw, series: s, rows: rows, topic: topic };
         var eps = PL.episodeSummary(rows, s);
-        var h = '<div class="card okmsg"><b>الهيكل جاهز:</b> ' + ar(s.episodes.length) + ' حلقة × ' +
-          ar(C.SERIES_RULES.scenes_per_episode) + ' مشاهد = ' + ar(rows.length) + ' صف، كله TODO.</div>';
-        h += '<div class="card"><h3>الحلقات</h3>';
-        eps.forEach(function (ep) {
-          h += '<div class="ep"><div class="num">' + ar(ep.index) + '</div><div class="t">' +
-            '<b>' + esc(ep.title) + '</b><span>الدرس رقم ' + ar(ep.lesson_no) + ' · ' + ar(ep.scenes) + ' مشاهد · ' +
-            esc(ep.captions.join(" / ")) + '</span></div></div>';
-        });
-        h += '</div>';
-        h += '<div class="btn-row">' +
-          '<button class="btn btn-gold" id="dl-scaf-xlsx" type="button">نزّل الهيكل (xlsx)</button>' +
-          '<button class="btn btn-ghost" id="dl-scaf-json" type="button">نزّل الهيكل (JSON)</button></div>';
-        h += '<p class="hint small muted">الـJSON هو نفس شكل ملف المحتوى اللي الأداة الأصلية بتقراه، ' +
-          'فتقدر ترفعه على الماكينة وتشغّل <span class="ltr">python run.py --content …</span> بعد ما تملأ الـTODO.</p>';
+        var h = '<div class="card okmsg"><b>السلسلة الجاهزة:</b> ' + ar(s.episodes.length) + ' حلقة × ' +
+          ar(C.SERIES_RULES.scenes_per_episode) + ' مشاهد = ' + ar(rows.length) + ' صف. ' +
+          'نفس محتوى تاب «الشيت» بالظبط.</div>';
+        h += episodesHtml(eps, "أساسيات الكهرباء والطاقة الشمسية");
+        h += downloadButtons("preset", window.SPS_DATA, s, rows);
         out.innerHTML = h;
-        $("#dl-scaf-xlsx").addEventListener("click", function () {
-          downloadSheet(state.scaffold.series, state.scaffold.rows, "فيديوهات ذكاء اصطناعي — هيكل.xlsx");
-        });
-        $("#dl-scaf-json").addEventListener("click", function () {
-          downloadJson(state.scaffold.raw, "series_scaffold.json");
-        });
-        toast("الهيكل اتولد");
+        wireDownloads("preset", window.SPS_DATA, s, rows, "فيديوهات ذكاء اصطناعي — أساسيات الكهرباء");
       } catch (e) {
         out.innerHTML = '<div class="card err"><b>مشكلة:</b> ' + esc(e.message) + '</div>';
       }
     }
 
+    function generate() {
+      var topic = $("#topic").value.trim();
+      if (!topic) { toast("اكتب موضوع السلسلة الأول"); $("#topic").focus(); return; }
+      var out = $("#new-out");
+      try {
+        var gen = SC.generate(topic);
+        var s = PL.load(gen.data);
+        var rows = PL.plan(s);
+        state.scaffold = { raw: gen.data, series: s, rows: rows, topic: gen.meta.topic, meta: gen.meta };
+        var eps = PL.episodeSummary(rows, s);
+        var h = '<div class="card okmsg"><b>السلسلة جاهزة:</b> ' + ar(s.episodes.length) + ' حلقة × ' +
+          ar(C.SERIES_RULES.scenes_per_episode) + ' مشاهد = ' + ar(rows.length) + ' صف — بمحتوى كامل، مفيش صفوف فاضية.' +
+          '<br><span class="small muted">الموضوع: <b>' + esc(gen.meta.topic) + '</b> · القوس المستخدم: ' +
+          esc(gen.meta.profileLabel) + '</span></div>';
+        h += episodesHtml(eps, "");
+        h += downloadButtons("gen", gen.data, s, rows);
+        h += '<p class="hint small muted">الزرارين دول بينزّلوا السلسلة اللي ولّدتها. تاب «الشيت» فوق ' +
+          'فضل للسلسلة الجاهزة (أساسيات الكهرباء). والـJSON بنفس شكل ملف المحتوى اللي الأداة الأصلية بتقراه، ' +
+          'فتقدر تشغّل <span class="ltr">python run.py --content …</span> عليه على طول.</p>';
+        out.innerHTML = h;
+        wireDownloads("gen", gen.data, s, rows, "فيديوهات ذكاء اصطناعي — " + gen.meta.topic);
+        toast("السلسلة اتولدت");
+        return gen.meta;
+      } catch (e) {
+        out.innerHTML = '<div class="card err"><b>مشكلة:</b> ' + esc(e.message) + '</div>';
+        return null;
+      }
+    }
+
+    function paintMode() {
+      var isTopic = mode.value === "topic";
+      box.hidden = !isTopic;
+      if (isTopic) { $("#new-out").innerHTML = ""; setTimeout(function () { $("#topic").focus(); }, 0); }
+      else showPreset();
+    }
+
+    mode.addEventListener("change", paintMode);
     $("#gen").addEventListener("click", generate);
     $("#topic").addEventListener("keydown", function (e) { if (e.key === "Enter") generate(); });
+    paintMode();
+    window.SPS_NEWTAB = { generate: generate, showPreset: showPreset };
   }
 
   /* ------------------------------------------------------------------ */
   /* تبويبات                                                             */
   /* ------------------------------------------------------------------ */
+  function showTab(name) {
+    document.querySelectorAll("#tabs .tab").forEach(function (b) {
+      b.classList.toggle("is-on", b.getAttribute("data-tab") === name);
+    });
+    document.querySelectorAll(".panel").forEach(function (p) {
+      p.classList.toggle("is-on", p.id === "panel-" + name);
+    });
+  }
+
   function bindTabs() {
     document.querySelectorAll("#tabs .tab").forEach(function (b) {
       b.addEventListener("click", function () {
-        var name = b.getAttribute("data-tab");
-        document.querySelectorAll("#tabs .tab").forEach(function (x) { x.classList.toggle("is-on", x === b); });
-        document.querySelectorAll(".panel").forEach(function (p) {
-          p.classList.toggle("is-on", p.id === "panel-" + name);
-        });
+        showTab(b.getAttribute("data-tab"));
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
@@ -342,7 +408,19 @@
     renderStyleTab();
     renderNewTab();
     bindTabs();
-    window.SPS_APP = { state: state, downloadSheet: downloadSheet };
+    window.SPS_APP = { state: state, downloadSheet: downloadSheet, showTab: showTab };
+
+    // لينك مباشر: ?topic=البطاريات — يفتح تاب السلسلة الجديدة ويولّد على طول
+    var params = new URLSearchParams(window.location.search);
+    var deep = params.get("topic");
+    if (deep) {
+      showTab("new");
+      var mode = $("#series-mode"), topic = $("#topic");
+      if (mode) mode.value = "topic";
+      if (mode) mode.dispatchEvent(new Event("change"));
+      if (topic) topic.value = deep;
+      if (window.SPS_NEWTAB) window.SPS_NEWTAB.generate();
+    }
   }
 
   if (document.readyState === "loading") {
