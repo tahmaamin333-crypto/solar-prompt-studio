@@ -1885,6 +1885,45 @@ PS.prompt = function (clip, ctx) {
 
   return { en: en, ar: ar, short: short };
 };
+
+/* البرومبت السالب ووصف الشخصية حسب شروط الموضوع */
+PS.negativeFor = function (cons) {
+  var base = PS.RULES.negative;
+  if (!cons || !cons.noPeople) {
+    var extra = "";
+    if (cons && cons.noHands) extra = ", no human hands in frame";
+    if (cons && cons.simple) extra += ", no fast cutting, no busy overlay, no complicated motion — keep every move simple and repeating";
+    return base + extra;
+  }
+  var parts = [
+    "no people at all", "no person", "no presenter", "no face", "no human hands", "no arms",
+    "no body parts in frame", "no mannequin", "no silhouette of a person",
+    "no on-screen watermark", "no burned-in subtitles other than the specified caption",
+    "no English text on screen other than the specified plates", "no extra fingers or distorted objects",
+    "no camera shake beyond the specified move", "no slow motion", "no silent moments", "no empty frame",
+    "no frozen overlay", "no locked-off camera", "no full-screen graphic card except the specified end card",
+    "no gibberish Arabic letters"
+  ];
+  if (cons.simple) parts.push("no fast cutting", "no busy overlay", "no complicated motion — keep every move simple and repeating");
+  return parts.join(", ");
+};
+PS.characterFor = function (cons, S, world) {
+  if (cons && cons.noPeople) {
+    var subj = (world && world.objAr) ? world.objAr : "العنصر";
+    return {
+      character: "no character and no person in frame anywhere in this series — the subject is the object and the material of the topic («" + subj + "»), shot for real in real light",
+      character_ar: "مفيش أي شخص أو مقدّم في السلسلة كلها — الموضوع هو العنصر والخامة («" + subj + "») في نور حقيقي",
+      lock: "the same object, the same material, the same work surface and the same tools in every clip — one locked set of props; no person, no hands and no body parts anywhere in the series",
+      lock_ar: "نفس العنصر ونفس الخامة ونفس سطح الشغل ونفس الأدوات في كل مقطع — طقم عناصر واحد مقفول، ومفيش أي شخص أو إيدين في السلسلة"
+    };
+  }
+  return {
+    character: (S && S.character) || "the same presenter in every shot",
+    character_ar: (S && S.character_ar) || "",
+    lock: PS.RULES.character_lock,
+    lock_ar: "نفس الوش واللحية والنضارة والجسم في كل مشهد — موديل شخصية واحد مقفول، واللبس بيتغيّر حسب المكان."
+  };
+};
 /* ===== export-json: مانيفست مرتّب يفهمه أي مولّد ذكاء اصطناعي وينفّذ منه السلسلة ===== */
 PS.manifest = function (model, cfg) {
   if (PS.ensurePrompt) { model.episodes.forEach(function (ep) { ep.clips.forEach(function (c) { PS.ensurePrompt(c); }); }); }
@@ -1950,7 +1989,8 @@ PS.manifest = function (model, cfg) {
       in_frame_rules: [
         "لوحة معدنية صغيرة عليها " + B.phone + " ثابتة وواضحة في كل مقطع (مش متحركة ومش الألمع في الكادر).",
         "لوحة تانية عليها " + B.site + " جنب الأولى.",
-        "بادج صغير على صدر المقدّم فيه " + B.name + ".",
+        (M.people ? "بادج صغير على صدر المقدّم فيه " + B.name + "."
+                  : "لوحة صغيرة على سطح الشغل فيها " + B.name + " (مفيش مقدّم في الكادر، فمفيش بادج على صدر)."),
         "كارت ختام كل حلقة فيه: " + B.name + " — " + B.owner + " — " + B.phone + " — " + B.site + "."
       ]
     },
@@ -1975,12 +2015,15 @@ PS.manifest = function (model, cfg) {
       tone: S.tone, has_voice_over: !!S.voice, has_end_card: !!S.endcard
     },
     "3_world": {
-      character: S.character,
-      character_lock: R.character_lock,
+      people_in_frame: !!M.people,
+      character: PS.characterFor(M.constraints, S, { objAr: (M.parsed.subjectAr || W.objAr) }).character,
+      character_ar: PS.characterFor(M.constraints, S, { objAr: (M.parsed.subjectAr || W.objAr) }).character_ar,
+      character_lock: PS.characterFor(M.constraints, S, { objAr: (M.parsed.subjectAr || W.objAr) }).lock,
+      character_lock_ar: PS.characterFor(M.constraints, S, { objAr: (M.parsed.subjectAr || W.objAr) }).lock_ar,
       style: W.style + (S.style ? " " + S.style : ""),
       palette: W.palette,
       locations: W.locations,
-      wardrobe: W.wardrobe,
+      wardrobe: M.people ? W.wardrobe : "no wardrobe — no person in frame; only the work surface, the material and the tools", 
       overlay_vocabulary: W.hud,
       camera_moves: W.cams.map(function (c) { return { id: c, en: PS.V.camera[c].en, ar: PS.V.camera[c].ar }; }),
       lighting_setups: W.lights.map(function (l) { return { id: l, en: PS.V.lighting[l].en, ar: PS.V.lighting[l].ar }; }),
@@ -1994,7 +2037,10 @@ PS.manifest = function (model, cfg) {
       realism: R.realism,
       voice: R.voice,
       tone: R.tone,
-      negative_prompt: R.negative,
+      negative_prompt: PS.negativeFor(M.constraints),
+      negative_prompt_ar: (M.constraints && M.constraints.noPeople)
+        ? "ممنوع أي شخص أو وش أو إيدين أو أي جزء من جسم في الكادر، ممنوع مانيكان أو ظل شخص، ممنوع ووتر مارك، ممنوع أي كابشن غير المذكور، ممنوع كادر ثابت، ممنوع حروف عربية مش مفهومة"
+        : "ممنوع ووتر مارك، ممنوع أي كابشن غير المذكور، ممنوع نص إنجليزي غير اللوحات، ممنوع تكرار المقدّم، ممنوع تشويه الإيدين، ممنوع كادر ثابت",
       beat_plan: R.beat_plan
     },
     "5_episodes": episodes,
@@ -2317,8 +2363,10 @@ PS.workbook = function (model, cfg) {
   /* 5) دليل الستايل */
   var rows5 = [["البند", "بالإنجليزي (يستخدم في البرومبت)", "بالعربي"].map(function (h) { return { v: h, s: "h" }; })];
   function st3(a, b, c) { rows5.push([{ v: a, s: "label" }, { v: b, s: "en" }, { v: c, s: "ar" }]); }
-  st3("الشخصية", S.character, "نفس المقدّم في كل مشهد");
-  st3("قفل الشخصية", R.character_lock, "الوش واللحية والنضارة والجسم ثابتين");
+  var CH = PS.characterFor(M.constraints, S, W);
+  st3("الشخصية", CH.character, CH.character_ar || "—");
+  st3("قفل الشخصية", CH.lock, CH.lock_ar || "—");
+  st3("أشخاص في الكادر", M.people ? "yes — one locked presenter" : "no people at all — object and material only", M.people ? "مقدّم واحد ثابت" : "مفيش أي شخص — العنصر والخامة بس");
   st3("الستايل", W.style + (S.style ? " " + S.style : ""), "بصمة بصرية للسلسلة");
   st3("الألوان", W.palette.en, W.palette.ar);
   st3("التصحيح اللوني", W.palette.grade, "تدرج الصورة");
@@ -2340,7 +2388,7 @@ PS.workbook = function (model, cfg) {
   r6("الواقعية", R.realism, R.realism_ar);
   r6("الصوت", R.voice, "صوت واحد للسلسلة");
   r6("النبرة", R.tone, "تعليمي بدون مبالغة");
-  r6("الممنوعات", R.negative, "ترفض أي مقطع فيها");
+  r6("الممنوعات", PS.negativeFor(M.constraints), "ترفض أي مقطع فيها");
   r6("بيانات النشاط", B.phone + " — " + B.site + " — " + B.name + " — " + B.owner, "ثابتة في كل مقطع وفي الكارت");
   R.beat_plan.forEach(function (b, i) { r6("بيت " + A(i + 1), b.en, b.ar); });
   sheets.push({ name: "القواعد", freeze: 1, cols: [24, 80, 55], rows: rows6 });
