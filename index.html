@@ -217,6 +217,7 @@ tbody tr:hover{background:rgba(56,196,224,.05)}
         <label for="b-name">اسم النشاط <span class="req">*</span></label>
         <input id="b-name" type="text" placeholder="مثال: شمس النيل للطاقة الشمسية" autocomplete="organization">
         <span class="err">اكتب اسم النشاط</span>
+        <span class="small" id="biz-warn" style="color:var(--gold);display:none"></span>
       </div>
       <div class="field" id="f-b-owner">
         <label for="b-owner">اسم صاحب النشاط <span class="req">*</span></label>
@@ -370,6 +371,10 @@ tbody tr:hover{background:rgba(56,196,224,.05)}
       <div class="field">
         <label for="s-character">شخصية المقدّم (ثابتة في كل مشهد)</label>
         <textarea id="s-character">the same presenter in every single shot: an Arab man around 40 years old, short dark hair, neatly trimmed full beard, black rectangular glasses, medium build, olive skin, warm confident expression and a friendly smile</textarea>
+      </div>
+      <div class="field">
+        <label for="s-character-ar">وصف الشخصية بالعربي (يستخدم في البرومبت العربي)</label>
+        <textarea id="s-character-ar">مقدّم عربي في الأربعين، شعر قصير غامق، لحية كاملة مشذّبة، نضارة سوداء مستطيلة، جسم متوسط، بشرة قمحية، تعبير دافي وابتسامة واثقة</textarea>
       </div>
       <div class="field">
         <label for="s-style">بصمة الستايل (اختياري — يضاف لكل برومبت)</label>
@@ -577,6 +582,7 @@ PS.RULES = {
   tone: "TONE: instructional and useful — one clear idea per clip; no price claims, no promises, no exaggerated marketing, no talking-head filler; the business data appears only as the static plates and the end card",
   negative: "no on-screen watermark, no burned-in subtitles other than the specified caption, no English text on screen other than the specified plates, no extra fingers or distorted hands, no duplicate presenter, no wardrobe or face drift, no camera shake beyond the specified move, no slow motion, no static talking head, no silent moments, no empty frame, no frozen overlay, no locked-off camera, no full-screen graphic card except the specified end card, no gibberish Arabic letters",
   caption_style: "burned-in Arabic caption in the lower third: bold condensed Arabic sans, white text with a soft black drop shadow inside a rounded semi-transparent dark glass pill, centred, maximum two lines, popping in with a quick scale-up at 0.2s and holding until the cut",
+  caption_style_ar: "كابشن عربي محروق في التلت السفلي: خط عربي عريض، أبيض بظل أسود ناعم جوه بوكس زجاجي غامق شفاف بحواف مدوّرة، في النص، سطرين بالكتير، بيظهر بتكبير سريع عند ٠.٢ ثانية وبيقعد لحد الكت",
   caption_rules: [
     "الكابشن بيتكتب بلهجة السلسلة المختارة، ٤ لـ٧ كلمات، سطر أو سطرين بالكتير.",
     "كل كابشن بيقول فكرة واحدة بس، ولو فيه رقم بيتكتب بصيغة واضحة.",
@@ -592,6 +598,16 @@ PS.RULES = {
     { at: 0.80, len: 0.12, ar: "لحظة الإشارة", en: "he points at the object then at the lens, weight shifts" },
     { at: 0.92, len: 0.08, ar: "تثبيت الكابشن", en: "the caption locks in and the frame settles for the cut" }
   ],
+  beat_plan_simple: [
+    { at: 0.00, len: 0.18, ar: "الكادر بيستقر على الخامة", en: "the frame settles on the material and the light" },
+    { at: 0.18, len: 0.22, ar: "أول حركة على الخامة", en: "the first movement on the material — a turn, a fold, a pass" },
+    { at: 0.40, len: 0.22, ar: "تسمية الخطوة", en: "a thin label lands on the exact point of the step" },
+    { at: 0.62, len: 0.20, ar: "تكرار الحركة", en: "the same movement repeats in a steady rhythm" },
+    { at: 0.82, len: 0.12, ar: "النتيجة الجزئية", en: "the partial result is clearly visible on the material" },
+    { at: 0.94, len: 0.06, ar: "تثبيت الكابشن", en: "the caption locks in and the frame settles for the cut" }
+  ],
+  realism_nobody: "PHOTOREALISM: real materials, real texture, real dust and real light — no CGI surfaces; the overlays are thin additive light on top of the real object, never flat graphics",
+  hud_motion_simple: "OVERLAY STAYS SIMPLE: thin labels and one moving highlight only; nothing busy, nothing counting, nothing flying",
   role_order: ["hook", "explain", "macro", "gesture", "compare", "field", "reveal", "card"],
   roles_ar: { hook: "افتتاحية", explain: "شرح", macro: "ماكرو/تفاصيل", gesture: "شرح بالإيد", compare: "مقارنة", field: "ميداني", reveal: "كشف بطولي", card: "كارت ختام" }
 };
@@ -661,8 +677,14 @@ PS.TOPIC = (function () {
   function gloss(word) {
     var n = PS.norm(word);
     if (GLOSS[n]) return GLOSS[n];
+    var bare = n.replace(/^ال/, "");
+    if (GLOSS[bare]) return GLOSS[bare];
     var parts = n.split(" "), out = [];
-    for (var i = 0; i < parts.length; i++) if (GLOSS[parts[i]]) out.push(GLOSS[parts[i]]);
+    for (var i = 0; i < parts.length; i++) {
+      var w = parts[i], wb = w.replace(/^ال/, "");
+      if (GLOSS[w]) out.push(GLOSS[w]);
+      else if (GLOSS[wb]) out.push(GLOSS[wb]);
+    }
     return out.length ? out.join(" ") : "";
   }
   return { clean: clean, levelOf: levelOf, subject: subject, gloss: gloss, GLOSS: GLOSS };
@@ -685,6 +707,122 @@ PS.parseTopic = function (raw) {
     enSubject: en ? ("the " + en) : ("the subject of «" + subj + "»")
   };
 };
+/* ===== constraints: تفكيك الموضوع إلى (موضوع قصير + شروط) وتنفيذ الشروط ===== */
+(function () {
+  var T = PS.TOPIC;
+
+  var CUTTERS = ["بدون", "من غير", "من دون", "مع التركيز", "مع تركيز", "مع ", "دائماً", "دائما", "بحيث",
+    "على أن", "علي ان", "على ان", "بشكل", "بطريقه", "بطريقة", "و ", "،", ",", ".", "؛", ":", "|"];
+  var INTENT = ["تعليم", "تعلم", "اتعلم", "شرح", "كورس", "دورة", "دوره", "احترف", "how to", "learn"];
+
+  var LEVEL = [
+    /من\s+ال(?:صفر|بداي[هة])\s+(?:الي|الى|إلى|ل)\s*ال(?:احتراف|احترافي[هة]|نهاي[هة])/g,
+    /من\s+ال(?:صفر|بداي[هة])\s+(?:الي|الى|إلى)\s*ال(?:احتراف|احترافي[هة])/g,
+    /(?:الي|الى|إلى)\s+الاحتراف/g,
+    /(?:للمبتدئين|للمبتدين|للمبتدئ)\s*(?:و(?:الي|الى|حتى)\s*الاحتراف)?/g,
+    /من\s+الصفر/g,
+    /(?:step\s*by\s*step|from\s+zero\s+to\s+pro|beginner\s+to\s+pro)/gi
+  ];
+
+  function stripLevel(s) {
+    for (var i = 0; i < LEVEL.length; i++) s = s.replace(LEVEL[i], " ");
+    return s;
+  }
+  function stripIntent(s) {
+    var changed = true, guard = 0;
+    while (changed && guard++ < 6) {
+      changed = false;
+      for (var i = 0; i < INTENT.length; i++) {
+        var w = INTENT[i];
+        if (s.indexOf(w + " ") === 0) { s = s.slice(w.length).trim(); changed = true; }
+      }
+    }
+    return s;
+  }
+  function tidy(s) {
+    return String(s || "").replace(/\s+/g, " ").replace(/^[\s«»"'\-–—:،.]+|[\s«»"'\-–—:،.]+$/g, "").trim();
+  }
+
+  /* موضوع قصير نظيف: أول مقطع قبل أي شرط أو وصف */
+  T.subject = function (raw) {
+    var s = tidy(String(raw || ""));
+    var low = s.toLowerCase();
+    var cut = s.length;
+    for (var i = 0; i < CUTTERS.length; i++) {
+      var w = CUTTERS[i];
+      var idx = low.indexOf(" " + w.toLowerCase());
+      if (idx > 0 && idx < cut) cut = idx;
+    }
+    s = s.slice(0, cut);
+    s = stripLevel(s);
+    s = stripIntent(s);
+    s = stripLevel(s);
+    s = tidy(s);
+    var words = s.split(" ").filter(Boolean);
+    if (words.length > 4) s = words.slice(0, 4).join(" ");
+    if (!s) {
+      s = stripLevel(stripIntent(tidy(String(raw || ""))));
+      s = tidy(s).split(" ").slice(0, 3).join(" ");
+    }
+    return s;
+  };
+
+  /* الشروط اللي جوه الموضوع */
+  T.constraints = function (raw) {
+    var n = PS.norm(raw);
+    var out = { noPeople: false, noHands: false, noVoice: false, noMusic: false, noText: false, aspect: "", simple: false, focusAr: "" };
+    if (/بدون (اشخاص|ناس|بشر|وجوه|مقدم)|من غير (اشخاص|ناس|بشر|مقدم)|no people|no person|بدون بشريه/.test(n)) out.noPeople = true;
+    if (/بدون (ايد|ايدي|ايدين|hands)|من غير (ايد|ايدي|ايدين)|no hands/.test(n)) out.noHands = true;
+    if (/بدون (كلام|تعليق|صوت بشري|فويس)|من غير كلام|no voice|no narration/.test(n)) out.noVoice = true;
+    if (/بدون (موسيقي|مزيكا|مزيكه|اغاني|موسيقي)|no music/.test(n)) out.noMusic = true;
+    if (/بدون (نصوص|كتابه|كابشن)|no text|no captions/.test(n)) out.noText = true;
+    if (/بسيط/.test(n) && /متكرر/.test(n)) out.simple = true;
+    if (/افقي|16 9|16:9|horizontal/.test(n)) out.aspect = "16:9";
+    else if (/راسي|9 16|9:16|vertical/.test(n)) out.aspect = "9:16";
+    else if (/مربع|square/.test(n)) out.aspect = "1:1";
+    var m = String(raw || "").match(/التركيز\s+على\s+([^،.؛]+)/);
+    if (m) {
+      var f = tidy(m[1]).split(/\s+(?:دائماً|دائما|دائمًا|بشكل|بحيث|مع)\s+/)[0];
+      out.focusAr = f.split(" ").slice(0, 4).join(" ");
+    }
+    if (out.noPeople) out.noHands = true;
+    return out;
+  };
+
+  T.list = function (c) {
+    var out = [];
+    if (c.noPeople) out.push("بدون أشخاص");
+    else if (c.noHands) out.push("بدون إيدين");
+    if (c.noVoice) out.push("بدون تعليق صوتي");
+    if (c.noMusic) out.push("بدون موسيقى");
+    if (c.noText) out.push("بدون نصوص على الشاشة");
+    if (c.simple) out.push("حركة بسيطة ومتكررة");
+    if (c.aspect) out.push("أبعاد " + c.aspect);
+    if (c.focusAr) out.push("تركيز على: " + c.focusAr);
+    return out;
+  };
+
+  /* إعادة تعريف التحليل الكامل */
+  PS.parseTopic = function (raw) {
+    var short = T.subject(raw);
+    var cons = T.constraints(raw);
+    var n = PS.norm(short) + " " + PS.norm(raw);
+    var dom = PS.matchDomain ? PS.matchDomain(n) : null;
+    var en = T.gloss(short) || (dom && dom.en) || "";
+    return {
+      raw: String(raw || "").trim(),
+      clean: short,
+      subject: short,
+      subjectAr: short ? (/^ال/.test(short) ? short : "ال" + short) : "",
+      level: T.levelOf(raw),
+      domainId: dom ? dom.id : "generic",
+      en: en,
+      enSubject: en ? ("the " + en) : ("«" + short + "»"),
+      constraints: cons,
+      constraintsList: T.list(cons)
+    };
+  };
+})();
 /* ===== worlds (أ): عالم بصري كامل لكل مجال — يتغيّر بالكامل حسب الموضوع ===== */
 PS.WORLDS = PS.WORLDS || [];
 PS.world = function (o) {
@@ -1085,6 +1223,144 @@ PS.domainById = function (id) {
   for (var i = 0; i < PS.WORLDS.length; i++) if (PS.WORLDS[i].id === id) return PS.WORLDS[i];
   return PS.WORLDS[PS.WORLDS.length - 1];
 };
+/* ===== worlds (ج): مجالات حرفية يدوية + عالم عام محايد فعلاً ===== */
+(function () {
+  /* كلمات إضافية للمعجم الإنجليزي */
+  var G = PS.TOPIC.GLOSS;
+  var extra = {
+    "كروشيه": "crochet", "كوريشيه": "crochet", "كورشيه": "crochet", "تريكو": "knitting", "حياكه": "knitting",
+    "خياطه": "sewing", "تطريز": "embroidery", "ماكرامي": "macrame", "خرز": "beadwork", "صوف": "yarn",
+    "خيط": "thread", "ابره": "hook and needle", "ابرة": "hook and needle", "إبره": "hook and needle",
+    "رسم": "drawing", "تلوين": "colouring", "سكيتش": "sketching", "الوان": "colours", "ألوان": "colours",
+    "بورتريه": "portrait drawing", "كاريكاتير": "caricature", "اورجامي": "origami", "صلصال": "clay work",
+    "فخار": "pottery", "خشب": "woodwork", "خرازه": "woodturning", "نسيج": "weaving", "سجاد": "rug making",
+    "طباعه": "printing", "شمع": "candle making", "صابون": "soap making", "عطور": "perfumery", "حلويات": "pastry"
+  };
+  for (var k in extra) if (extra.hasOwnProperty(k)) G[k] = extra[k];
+
+  /* ---------- كروشيه / تريكو / خياطة / أعمال إبرة ---------- */
+  PS.world({
+    id: "needle", ar: "الكروشيه والتريكو والخياطة", en: "crochet and needlework", objAr: "الشغل", objEn: "the work",
+    keys: ["كروشيه", "كوريشيه", "كورشيه", "تريكو", "حياكه", "حياكة", "خياطه", "خياطة", "تطريز", "ماكرامي",
+      "خرز", "صوف", "خيط", "ابره", "إبرة", "ابرة", "نسيج", "سجاد", "كروشية", "باترون", "غرز", "غرزه"],
+    props: ["the crochet hook holding a live loop of yarn, extreme close-up",
+      "the work in progress on the table, rows of stitches visible",
+      "the yarn ball and the hook side by side on a wooden surface",
+      "the printed pattern chart beside the work",
+      "the finished piece laid flat on linen",
+      "the yarn strand running from the ball into the first stitch"],
+    locations: [
+      ["sofa", "كنبة بيت دافية", "a warm living-room sofa corner with a basket of yarn and soft window light", "the side table edge beside the basket"],
+      ["table", "ترابيزة شغل جانب الشباك", "a wooden work table by a window with yarn, hook and pattern laid out", "the front edge of the table"],
+      ["studio", "ستوديو حرفي", "a small craft studio with shelves of yarn, a lamp and a neutral wall", "the shelf label plate"],
+      ["balcony", "بلكونة في النهار", "a bright balcony with plants and natural daylight", "the planter rim"],
+      ["workshop", "ركن شغل في البيت", "a home craft corner with a basket, scissors and folded fabric", "the basket handle plate"],
+      ["flatlay", "سطح خشب من فوق", "a top-down wooden surface with the work centred and everything arranged around it", "the wooden board corner"]
+    ],
+    wardrobe: [
+      ["إيدين بس — من غير أشخاص في الكادر", "hands only, no person in frame"],
+      ["مريلة كتان على ترابيزة الشغل", "a linen apron laid on the work table"],
+      ["قميص قطن بأكمام مرفوعة (لو ظهر شخص)", "a cotton shirt with rolled sleeves, if a person appears"],
+      ["صوف ملوّن بجانب الشغل", "colourful yarn beside the work"]
+    ],
+    hud: [
+      ["stitch_diagram", "رسمة الغرزة بتتفتح خطوة خطوة", "a stitch diagram opening step by step", "the stitch diagram"],
+      ["yarn_path", "مسار الخيط كخط مضيء", "the yarn path traced as a thin glowing line through each loop", "the yarn path"],
+      ["pattern_grid", "شبكة الباترون بتتملى", "the pattern grid filling in row by row", "the pattern grid"],
+      ["stitch_count", "عدّاد غرز وصفوف", "a small stitch and row counter ticking", "the stitch counter"],
+      ["step_markers", "خطوات ١ ٢ ٣", "three quiet numbered step markers", "the step markers"],
+      ["loop_highlight", "تحديد الحلقة الحالية", "a soft highlight ring on the loop being worked", "the loop highlight"]
+    ],
+    palette: { ar: "ألوان صوف دافية: كريمي + تراكوتا + أخضر زيتي", en: "warm yarn tones: cream, terracotta and olive", grade: "soft natural grade with true yarn colour and gentle contrast", gradeAr: "تصحيح ناعم بألوان صوف حقيقية وتباين هادي" },
+    style: "craft tutorial look, real yarn and real hook, macro detail of the stitch, warm natural light, no graphics except thin labels",
+    styleAr: "ستايل شرح حرفي: صوف وإبرة حقيقية، ماكرو على الغرزة، نور طبيعي دافي، ومفيش رسومات غير التسميات الرفيعة",
+    sfx: ["bed_craft", "fabric", "click_warm", "page", "pop", "sparkle"],
+    cams: ["macro_rack", "top_down", "dolly_in", "tilt_reveal", "snap_zoom", "handheld"],
+    lights: ["domestic", "high_key", "studio", "outdoor"]
+  });
+
+  /* ---------- رسم وتلوين ---------- */
+  PS.world({
+    id: "drawing", ar: "الرسم والتلوين", en: "drawing", objAr: "الرسمة", objEn: "the drawing",
+    keys: ["رسم", "تلوين", "سكيتش", "بورتريه", "كاريكاتير", "الوان مائيه", "ألوان مائية", "فحم", "رصاص", "كانفاس", "لوحه", "لوحة", "خط عربي", "كاليجرافي"],
+    props: ["the pencil tip touching the paper, extreme close-up", "the sketchbook open with the drawing half done", "the brush loading colour on the palette", "the finished piece pinned on the wall", "the reference photo beside the paper", "the eraser and the sharpener on the desk"],
+    locations: [
+      ["desk", "مكتب رسم جانب الشباك", "a drawing desk by a window with paper, pencils and a lamp", "the desk edge plate"],
+      ["studio", "ستوديو فني", "an art studio with a canvas, jars and paint marks", "the shelf label plate"],
+      ["flatlay", "سطح من فوق", "a top-down view of the paper with tools arranged around it", "the paper corner"],
+      ["wall", "حيطة عرض", "a wall with the finished pieces pinned and soft light", "the frame plate"],
+      ["outdoor", "مكان خارجي", "an outdoor spot with natural light and a sketchbook", "the bench plate"],
+      ["room", "غرفة البيت", "a warm home room with daylight and a table", "the table edge plate"]
+    ],
+    wardrobe: [["إيدين بس — من غير أشخاص في الكادر", "hands only, no person in frame"], ["قميص قطن بأكمام مرفوعة", "a cotton shirt with rolled sleeves"], ["مريلة فنية", "an artist apron"], ["تيشيرت رمادي بسيط", "a plain grey t-shirt"]],
+    hud: [
+      ["line_path", "مسار الخط المرسوم", "the drawn line traced as it appears", "the line path"],
+      ["step_markers", "خطوات مرقّمة", "quiet numbered step markers", "the steps"],
+      ["grid_guide", "شبكة إرشادية", "a light construction grid over the paper", "the grid"],
+      ["colour_swatch", "عينات ألوان", "small colour swatches snapping in", "the swatches"],
+      ["before_after", "قبل وبعد", "a before-and-after wipe of the same drawing", "the wipe"],
+      ["label_callout", "تسمية رفيعة", "a thin callout label on one detail", "the callout"]
+    ],
+    palette: { ar: "أبيض ورق + رصاص رمادي + لون واحد قوي", en: "paper white, graphite grey and one strong accent colour", grade: "clean neutral grade with accurate colour", gradeAr: "تصحيح محايد نضيف بألوان مظبوطة" },
+    style: "art-tutorial look, real paper texture and real pigment, macro on the stroke, soft daylight",
+    styleAr: "ستايل شرح فني: ورق حقيقي وخامة اللون، ماكرو على الخط، نور نهار ناعم",
+    sfx: ["bed_acoustic", "page", "click_warm", "fabric", "pop", "sparkle"],
+    cams: ["macro_rack", "top_down", "dolly_in", "tilt_reveal", "snap_zoom", "handheld"],
+    lights: ["high_key", "domestic", "studio", "outdoor"]
+  });
+
+  /* ---------- العالم العام: محايد فعلاً (من غير مفردات تقنية أو شركاتية) ---------- */
+  var gen = null;
+  for (var i = 0; i < PS.WORLDS.length; i++) if (PS.WORLDS[i].id === "generic") gen = PS.WORLDS[i];
+  if (gen) {
+    gen.en = "";
+    gen.objEn = "the subject of the brief";
+    gen.props = [
+      "the real object or material at the centre of the topic, in close-up",
+      "the work surface with the tools of the topic laid out",
+      "the material being worked, detail visible",
+      "the finished result of the step in place",
+      "the tools in the hand of the work, close-up",
+      "the working space around the topic"
+    ];
+    gen.locations = [
+      ["workspace", "مكان الشغل الحقيقي", "the real working space for this topic with its tools and materials, natural daylight", "the table edge plate"],
+      ["desk", "ترابيزة شغل جانب الشباك", "a work table by a window with the tools laid out and soft daylight", "the front edge of the table"],
+      ["room", "غرفة البيت", "a warm home room with daylight from a side window", "the wall panel plate"],
+      ["outdoor", "مكان حقيقي في النهار", "a real outdoor place in natural daylight", "the metal sign plate"],
+      ["close", "سطح محايد لماكرو", "a neutral matte surface for close-up detail work", "the surface corner plate"],
+      ["flatlay", "سطح من فوق", "a top-down view of the work surface with everything arranged", "the board corner"]
+    ];
+    gen.wardrobe = [
+      ["إيدين بس — من غير أشخاص في الكادر", "hands only, no person in frame"],
+      ["قميص قطن بسيط", "a simple cotton shirt"],
+      ["تيشيرت رمادي بجاكيت خفيف", "a grey t-shirt with a light jacket"],
+      ["قميص أبيض مفتوح الرقبة", "a white open-collar shirt"]
+    ];
+    gen.hud = [
+      ["step_markers", "خطوات مرقّمة", "quiet numbered step markers", "the steps"],
+      ["callouts", "تسميات على العنصر", "thin callout labels on the real object", "the callouts"],
+      ["before_after", "قبل وبعد", "a before-and-after comparison of the same detail", "the comparison"],
+      ["progress_line", "خط تقدّم بسيط", "a simple progress line filling up", "the progress line"],
+      ["detail_zoom", "تكبير تفصيلة", "a small inset zoom on one detail", "the detail zoom"],
+      ["checklist", "شيك ليست", "a short checklist with ticks", "the checklist"]
+    ];
+    gen.palette = { ar: "ألوان طبيعية محايدة: بيج + رمادي + لمسة واحدة", en: "neutral natural tones: beige, grey and one accent", grade: "natural grade, true colour, soft contrast", gradeAr: "تصحيح طبيعي بألوان حقيقية وتباين ناعم" };
+    gen.style = "honest instructional look, real materials and real hands-free detail, natural daylight, thin labels only, no tech graphics";
+    gen.styleAr = "ستايل تعليمي صادق: خامات حقيقية وتفاصيل قريبة، نور نهار طبيعي، تسميات رفيعة بس، ومن غير جرافيك تقني";
+    gen.sfx = ["bed_craft", "click_warm", "fabric", "page", "pop", "sparkle"];
+    gen.cams = ["macro_rack", "top_down", "dolly_in", "tilt_reveal", "handheld", "tracking"];
+    gen.lights = ["outdoor", "high_key", "domestic", "studio"];
+  }
+
+  /* خلي العالم العام دايمًا آخر واحد (الفالباك) */
+  PS.WORLDS.sort(function (a, b) { return (a.id === "generic" ? 1 : 0) - (b.id === "generic" ? 1 : 0); });
+
+  /* مزيكا هادية بدل الإلكترونيك للعوالم الحرفية */
+  PS.V.sfx.bed_acoustic = { en: "calm acoustic bed with soft strings and a light percussive pulse", ar: "مزيكا هادية بوتريات ناعمة ونبضة خفيفة" };
+  PS.V.sfx.bed_craft = { en: "warm minimal bed with soft piano and a quiet room tone", ar: "مزيكا دافية بسيطة بيانو ناعم وصوت مكان هادي" };
+  PS.V.sfx.room_tone = { en: "quiet natural room tone", ar: "صوت المكان الطبيعي الهادي" };
+})();
 /* ===== plan: القوس التعليمي + بناء الحلقات والمشاهد ===== */
 PS.ARC = [
   { t: "{S}: البداية الصح", p: "ليه {S} مهم، وإيه اللي هتخرج بيه من السلسلة", c: "{S} — الفكرة",
@@ -1216,8 +1492,9 @@ PS.pickArc = function (count) {
   return out;
 };
 
-PS.beats = function (seconds, role) {
-  var plan = PS.RULES.beat_plan, out = [], t = 0;
+PS.beats = function (seconds, role, plan) {
+  plan = plan || PS.RULES.beat_plan;
+  var out = [], t = 0;
   for (var i = 0; i < plan.length; i++) {
     var len = plan[i].len * seconds;
     var from = i === 0 ? 0 : t;
@@ -1235,10 +1512,116 @@ PS.beats = function (seconds, role) {
   }
   return out;
 };
+/* ===== مشاهد من غير أشخاص: حركة على العنصر والخامة بس ===== */
+PS.SLOT_ACTION_NOBODY = {
+  hook: [
+    "the object sits centred on the surface and the camera lands on it while a soft highlight moves across its texture",
+    "the material fills the frame, the light shifts over it, and the first label lands beside it"
+  ],
+  explain: [
+    "the object is turned slowly on the surface and its parts separate into thin labelled pieces in the overlay",
+    "the material is laid out flat and the overlay traces the parts one by one with short leader lines"
+  ],
+  macro: [
+    "extreme macro on the working detail: the material moves through the frame and the overlay traces the motion path",
+    "macro with a shallow rack focus: the texture snaps sharp and a thin callout lands on the exact spot"
+  ],
+  gesture: [
+    "the tool works the material in close-up and the motion repeats in a steady rhythm, the overlay following the same path",
+    "the step is performed on the material itself while the overlay marks the exact point of contact"
+  ],
+  compare: [
+    "two versions of the result sit side by side on the surface and the overlay compares them row by row",
+    "the wrong version dims while the right one stays lit and the comparison labels settle"
+  ],
+  field: [
+    "the camera moves across the whole working space with the materials laid out and the step in place",
+    "the camera travels over the finished work area and settles on the part that just changed"
+  ],
+  reveal: [
+    "the finished piece rotates slowly on a lit surface while the overlay builds it up part by part",
+    "the result holds at the centre of the frame with the overlay glowing around its edge"
+  ]
+};
+PS.SLOT_END_NOBODY = {
+  hook: "the object holds in frame with the first label settled beside it",
+  explain: "the labelled pieces settle into place and the frame rests on the material",
+  macro: "the overlay locks on the detail and the material is still moving slightly",
+  gesture: "the last movement finishes and the overlay marks the final position",
+  compare: "the right version stays lit while the wrong one dims",
+  field: "the camera settles on the changed part of the work area",
+  reveal: "the finished piece holds at the centre with the overlay glowing around it",
+  card: "الكارت بيثبت لآخر فريم والنور بيغيب في الأسود"
+};
+/* ===== نسخ عربية لحركات المشاهد (للبرومبت العربي) ===== */
+PS.SLOT_ACTION_AR = {
+  hook: [
+    "الكادر بيستقر على {O} في النص، إيد واحدة بتحط عليه وبتلفّه ناحية الكاميرا، وبعدها الاوفرلاي الأول بيولّع فوقه",
+    "الكادر بيدخل على {O} وهو في إيده، بيرفعه شوية للنور وبعدها بيبص للكاميرا"
+  ],
+  explain: [
+    "بيلف {O} ناحية الكاميرا وبيرسم {F} في الهوا بإيديه الاتنين، والاوفرلاي بيتجمّع بينه وبين الكاميرا",
+    "بيسيب {O} في الكادر وبيبعّد إيديه، والاوفرلاي بيتفتح زي بانل والتسمية الأولى بتقع في مكانها"
+  ],
+  macro: [
+    "ماكرو قريب جدًا على {F}: إيد حقيقية بتلفّه ببطء والنور بيلعب على السطح، والاوفرلاي بيترسم على الأجزاء واحدة واحدة",
+    "ماكرو على {F} مع راك فوكس ضيق: التفصيلة بتوضح، وخط تسمية رفيع بيستقر عليها"
+  ],
+  gesture: [
+    "بيشتغل على {O} بإيديه — الحركة الحقيقية واضحة والاوفرلاي بيتبع صوابعه والأرقام بتتحدّث مع كل حركة",
+    "بينفّذ الخطوة على {O} فعلًا، والاوفرلاي بيعدّ وبيحدد مكان إيده بالظبط"
+  ],
+  compare: [
+    "نسختين من {O} على ستاندين منوّرين؛ بيشاور من الغلط للصح والأعمدة بتفترق",
+    "بيحط الاختيارين جنب بعض على {O} والاوفرلاي بيقارنهم صف صف والصح هو اللي بينوّر"
+  ],
+  field: [
+    "بيمشي في المكان الحقيقي و{O} في الكادر، بيرسم المسار بصوابعه وبيلف للكاميرا للتسليم",
+    "واقف في مكان الشغل و{O} وراه، بيأشّر على المشهد كله وبيستقر على الكاميرا"
+  ],
+  reveal: [
+    "الكاميرا بتلف حوالين {O} على ستاند منوّر والاوفرلاي بيبني الأجزاء واحدة واحدة والرقم الأخير بيثبت",
+    "بيرفع {O} والاوفرلاي بيلف حواليه والكشف بيحصل والكادر بيستقر"
+  ]
+};
+
+PS.SLOT_ACTION_NOBODY_AR = {
+  hook: [
+    "العنصر في نص الكادر والكاميرا بتستقر عليه، ونور خفيف بيعدّي على ملمسه",
+    "الخامة بتملا الكادر، والنور بيتحرك عليها، وأول تسمية بتقع جنبها"
+  ],
+  explain: [
+    "العنصر بيتلف ببطء على السطح وأجزاؤه بتتفصل في الاوفرلاي كأجزاء مسمّاة",
+    "الخامة بتتفرد على السطح والاوفرلاي بيترسم على الأجزاء واحدة واحدة بخطوط رفيعة"
+  ],
+  macro: [
+    "ماكرو قريب جدًا على {F}: الخامة بتتحرك في الكادر والاوفرلاي بيرسم مسار الحركة",
+    "ماكرو براك فوكس ضيق: الملمس بيوضح وخط تسمية رفيع بيستقر على المكان بالظبط"
+  ],
+  gesture: [
+    "الأداة بتشتغل على الخامة في كادر قريب والحركة بتتكرر بإيقاع ثابت والاوفرلاي بيتبع نفس المسار",
+    "الخطوة بتتنفّذ على الخامة نفسها والاوفرلاي بيحدد نقطة التلامس بالظبط"
+  ],
+  compare: [
+    "نسختين من النتيجة جنب بعض على السطح والاوفرلاي بيقارنهم صف صف",
+    "النسخة الغلط بتطفي والصح بتفضل منوّرة وتسميات المقارنة بتستقر"
+  ],
+  field: [
+    "الكاميرا بتتحرك على مكان الشغل كله والخامات متفرشة والخطوة في مكانها",
+    "الكاميرا بتعدّي على مكان الشغل الخالص وبتستقر على الجزء اللي اتغيّر"
+  ],
+  reveal: [
+    "القطعة الخالصة بتلف ببطء على سطح منوّر والاوفرلاي بيبنيها جزء جزء",
+    "النتيجة بتثبت في نص الكادر والاوفرلاي بيتوهّج حوالين حوافها"
+  ]
+};
 /* ===== build: توليد المنظومة كاملة من الموضوع + بيانات النشاط ===== */
 PS.build = function (cfg) {
   var B = cfg.business, S = cfg.settings;
   var parsed = PS.parseTopic(cfg.topic);
+  var cons = parsed.constraints || {};
+  var people = !!S.presenter && !cons.noPeople;
+  var asp = cons.aspect || S.aspect;
   var world = (S.domain && S.domain !== "auto") ? PS.domainById(S.domain)
     : PS.matchDomain(PS.norm(cfg.topic) + " " + PS.norm(parsed.subject));
   var arc = PS.pickArc(S.episodes);
@@ -1270,15 +1653,26 @@ PS.build = function (cfg) {
       var prop = F(props[(ei * 2 + si) % props.length]);
       var camList = PS.SLOT_CAM[slot] || ["dolly_in"];
       var cam = camList[(ei + si) % camList.length];
-      var lightList = PS.SLOT_LIGHT[slot] || ["tech_cool"];
+      var lightList = (world.lights && world.lights.length) ? world.lights : (PS.SLOT_LIGHT[slot] || ["high_key"]);
       var light = lightList[(ei + si) % lightList.length];
       var loc = world.locations[(ei + si) % world.locations.length];
       var ward = world.wardrobe[(ei + si) % world.wardrobe.length];
       var hudA = world.hud[(ei + si) % world.hud.length];
       var hudB = world.hud[(ei + si + 2) % world.hud.length];
       var hud = hudA.id === hudB.id ? [hudA] : [hudA, hudB];
-      var acts = PS.SLOT_ACTION[slot] || PS.SLOT_ACTION.explain;
-      var action = F(acts[(ei + si) % acts.length]).replace(/\{prop\}/g, prop).replace(/\{key\}/g, F(stage.key));
+      var actSet = people ? PS.SLOT_ACTION : (PS.SLOT_ACTION_NOBODY || PS.SLOT_ACTION);
+      var acts = actSet[slot] || actSet.explain;
+      var actIdx = (ei + si) % acts.length;
+      var action = F(acts[actIdx]).replace(/\{prop\}/g, prop).replace(/\{key\}/g, F(stage.key));
+      var arSet = (people ? PS.SLOT_ACTION_AR : PS.SLOT_ACTION_NOBODY_AR) || PS.SLOT_ACTION_AR;
+      var arActs = arSet[slot] || arSet.explain;
+      var actionAr = (arActs[actIdx] || arActs[0] || "")
+        .replace(/\{O\}/g, world.objAr || "العنصر")
+        .replace(/\{F\}/g, (cons.focusAr || world.objAr || "التفصيلة"));
+      if (!people) action = action.replace(/\bhe\b/g, "the work").replace(/\bhis\b/g, "its").replace(/\bhim\b/g, "it");
+      var endSet = people ? PS.SLOT_END : (PS.SLOT_END_NOBODY || PS.SLOT_END);
+      var endTpl = endSet[slot] || endSet.explain;
+      var endAr = people ? (PS.SLOT_END_AR[slot] || PS.SLOT_END_AR.explain) : "الحركة بتخلص والاوفرلاي بيثبت على آخر نقطة";
       var cap = F(stage.caps[si % stage.caps.length]);
       var secs = S.seconds;
       var clip = {
@@ -1295,23 +1689,33 @@ PS.build = function (cfg) {
         camera: cam, camera_en: PS.V.camera[cam].en, camera_ar: PS.V.camera[cam].ar,
         lighting: light, lighting_en: PS.V.lighting[light].en, lighting_ar: PS.V.lighting[light].ar,
         mood: PS.SLOT_MOOD[slot] || "teach",
-        sfx: (PS.SLOT_SFX[slot] || ["bed", "pop"]).slice(),
+        sfx: (function () {
+          var bedKey = "bed";
+          (world.sfx || []).forEach(function (x) { if (/^bed/.test(x)) bedKey = x; });
+          var list = (PS.SLOT_SFX[slot] || ["bed", "pop"]).map(function (x) { return x === "bed" ? bedKey : x; });
+          return list.filter(function (x) { return !(cons.noMusic && /^bed/.test(x)); });
+        })(),
         background: { id: loc.id, ar: loc.ar, en: loc.en, plate: loc.plate },
-        wardrobe: { ar: ward.ar, en: ward.en },
+        wardrobe: people ? { ar: ward.ar, en: ward.en } : { ar: "مفيش مقدّم في الكادر", en: "presenter not in frame — object and material only" },
         hud: hud.map(function (h) { return { id: h.id, ar: h.ar, en: h.en, short: h.short }; }),
         prop: prop,
         action: action,
-        ends_on: F(PS.SLOT_END[slot] || PS.SLOT_END.explain).replace(/\{prop\}/g, prop).replace(/\{key\}/g, F(stage.key)),
-        ends_on_ar: PS.SLOT_END_AR[slot] || PS.SLOT_END_AR.explain,
+        action_ar: actionAr,
+        ends_on: F(endTpl).replace(/\{prop\}/g, prop).replace(/\{key\}/g, F(stage.key)),
+        ends_on_ar: endAr,
         caption: cap,
-        beats: PS.beats(secs, slot),
-        presenter: !!S.presenter && (S.broll ? slot !== "macro" : true)
+        beats: PS.beats(secs, slot, (cons.noPeople || cons.simple) ? PS.RULES.beat_plan_simple : null),
+        presenter: people && (S.broll ? slot !== "macro" : true)
       };
       clip.business = [
-        { type: "phone", ar: "لوحة معدنية صغيرة عليها رقم التليفون", en: "a small brushed-metal plate carrying the number " + B.phone, placement: loc.plate },
-        { type: "site", ar: "لوحة الموقع", en: "a matching plate carrying the website " + B.site, placement: loc.plate },
-        { type: "badge", ar: "بادج اسم النشاط", en: "a small chest badge with the business name " + B.name, placement: "on his chest" }
+        { type: "phone", ar: "لوحة معدنية صغيرة عليها رقم التليفون " + B.phone, en: "a small brushed-metal plate carrying the number " + B.phone, placement: loc.plate },
+        { type: "site", ar: "لوحة تانية عليها الموقع " + B.site, en: "a matching plate carrying the website " + B.site, placement: loc.plate }
       ];
+      if (people) {
+        clip.business.push({ type: "badge", ar: "بادج صغير على الصدر فيه اسم النشاط " + B.name, en: "a small chest badge with the business name " + B.name, placement: "on his chest" });
+      } else {
+        clip.business.push({ type: "name", ar: "لوحة صغيرة على سطح الشغل فيها اسم النشاط " + B.name, en: "a small plate on the work surface carrying the business name " + B.name, placement: loc.plate });
+      }
       clip.asset_name = "EP" + PS.U.pad2(epNo) + "_C" + PS.U.pad2(si + 1) + "_" + slot + ".mp4";
       ep.clips.push(clip);
       t += secs;
@@ -1331,6 +1735,7 @@ PS.build = function (cfg) {
         hud: [{ id: "card", ar: "كارت بيانات النشاط", en: "the glass business card", short: "the card" }],
         prop: "the glass end card", presenter: false,
         action: "a glass end card assembles out of light carrying the business name, the owner name, the phone number, the website and the lesson number",
+        action_ar: "كارت ختام زجاجي بيتجمّع من النور وفيه اسم النشاط واسم صاحب النشاط ورقم التليفون والموقع ورقم الحلقة",
         ends_on: F(PS.SLOT_END.card),
         ends_on_ar: PS.SLOT_END_AR.card,
         caption: F("لو عايز تبدأ صح… كلمنا"),
@@ -1354,6 +1759,9 @@ PS.build = function (cfg) {
 
   var model = {
     parsed: parsed,
+    constraints: cons,
+    people: people,
+    aspect: asp,
     world: world,
     vars: vars,
     episodes: episodes,
@@ -1371,7 +1779,18 @@ PS.prompt = function (clip, ctx) {
   var B = ctx.business, S = ctx.settings, W = ctx.world, M = ctx.model;
   var R = PS.RULES, U = PS.U;
   var arDigits = U.ar;
-  var aspect = S.aspect, res = S.res, fps = S.fps, target = S.target;
+  var CONS = (ctx.constraints || (ctx.model && ctx.model.constraints) || {});
+  var aspect = CONS.aspect || S.aspect, res = S.res, fps = S.fps, target = S.target;
+  var noPeople = !!CONS.noPeople;
+  var neg = R.negative + (noPeople
+    ? ", no people at all, no person, no presenter, no face, no human hands, no arms, no body parts in frame"
+    : (CONS.noHands ? ", no human hands in frame" : ""));
+  if (CONS.simple) neg += ", no fast cutting, no busy overlay, no complicated motion — keep every move simple and repeating";
+  var charAr = (S.character_ar || "").trim() ||
+    "مقدّم عربي في الأربعين، شعر قصير غامق، لحية كاملة مشذّبة، نضارة سوداء مستطيلة، جسم متوسط، بشرة قمحية، ابتسامة واثقة";
+  var styleAr = W.styleAr || ("ستايل واقعي نضيف، خامات حقيقية، نور طبيعي، " + (W.palette ? W.palette.ar : ""));
+  var focusEn = CONS.focusAr ? ("the brief asks to focus on: «" + CONS.focusAr + "» — it must be clearly visible in this clip") : "";
+  var focusAr = CONS.focusAr ? ("التركيز المطلوب في الموضوع: «" + CONS.focusAr + "» — لازم يبان بوضوح في المقطع ده") : "";
   var hudEn = clip.hud.map(function (h) { return h.en; }).join("; ");
   var sfxEn = clip.sfx.map(function (s) { return (PS.V.sfx[s] || { en: s }).en; }).join("; ");
   var sfxAr = clip.sfx.map(function (s) { return (PS.V.sfx[s] || { ar: s }).ar; }).join("، ");
@@ -1382,7 +1801,14 @@ PS.prompt = function (clip, ctx) {
     return arDigits(b.t_from.toFixed(1)) + "–" + arDigits(b.t_to.toFixed(1)) + "ث — " + b.ar;
   }).join(" | ");
   var bizEn = clip.business.map(function (b) { return b.en + " (" + b.placement + ")"; }).join("; ");
-  var bizAr = clip.business.map(function (b) { return b.ar + " — " + b.en + " (" + b.placement + ")"; }).join("؛ ");
+  var bizAr = clip.business.map(function (b) {
+    if (b.type === "badge") return "بادج صغير على صدر المقدّم فيه اسم النشاط " + B.name;
+    if (b.type === "name") return "لوحة صغيرة على سطح الشغل فيها اسم النشاط " + B.name;
+    if (b.type === "phone") return "لوحة معدنية صغيرة عليها رقم التليفون " + B.phone + " ثابتة في الكادر";
+    if (b.type === "site") return "لوحة تانية عليها الموقع " + B.site;
+    if (b.type === "owner") return "اسم صاحب النشاط " + B.owner;
+    return b.ar;
+  }).join("؛ ");
   var charLine = S.character || "the same presenter in every shot";
 
   var head = (aspect === "9:16" ? "VERTICAL 9:16" : aspect === "16:9" ? "HORIZONTAL 16:9" : aspect === "1:1" ? "SQUARE 1:1" : "PORTRAIT 4:5") +
@@ -1391,7 +1817,9 @@ PS.prompt = function (clip, ctx) {
 
   var who = clip.presenter
     ? "CHARACTER: " + charLine + ". CHARACTER LOCK: " + R.character_lock + ". WARDROBE: " + clip.wardrobe.en + "."
-    : "CHARACTER: the presenter is not in frame for this insert shot" + (S.voice ? "; his voice-over continues over the visual." : ".");
+    : (noPeople
+        ? "CHARACTER: no person in frame at all — the object and the material carry the shot" + (S.voice && !CONS.noVoice ? ", with the voice-over continuing over it." : ".")
+        : "CHARACTER: the presenter is not in frame for this insert shot" + (S.voice ? "; his voice-over continues over the visual." : "."));
 
   var capStyle = R.caption_style.replace(/^burned-in Arabic caption in the lower third: /, "");
   var toneLine = R.tone.replace(/^TONE: /, "");
@@ -1407,17 +1835,18 @@ PS.prompt = function (clip, ctx) {
     "ACTION: " + clip.action + ".",
     "BEAT SHEET (second by second, a clear move in every beat, never a still frame): " + beatEn + ".",
     "BACKGROUND: " + clip.background.en + ".",
-    "OVERLAY / GRAPHIC: " + hudEn + ". " + R.realism + ". " + R.hud_motion + ".",
+    "OVERLAY / GRAPHIC: " + hudEn + ". " + (noPeople ? R.realism_nobody : R.realism) + ". " + ((noPeople || CONS.simple) ? R.hud_motion_simple : R.hud_motion) + ".",
     "BUSINESS IN FRAME (mandatory, static and legible, never the brightest element): " + bizEn + ".",
     caption,
     "CAMERA: " + clip.camera_en + ". " + R.camera_motion + ".",
     "LIGHTING: " + clip.lighting_en + ". MOOD: " + (PS.V.mood[clip.mood] || {}).en + ".",
-    "AUDIO: " + sfxEn + ". " + (S.voice ? R.voice + ". " : ""),
+    "AUDIO: " + sfxEn + ". " + (S.voice && !CONS.noVoice ? R.voice + ". " : ""),
     "CONTINUITY: the clip before it ends on " + prevEnd + "; this one starts from the same wardrobe, the same light and the same props, and ends on " + clip.ends_on + ".",
     "STYLE: " + (W.style || "") + (S.style ? " " + S.style : "") + ". COLOUR: " + W.palette.en + "; " + W.palette.grade + ".",
+    focusEn ? "VISUAL FOCUS: " + focusEn + "." : "",
     "TONE: " + toneLine + ".",
-    "NEGATIVE: " + R.negative + "."
-  ].join("\n");
+    "NEGATIVE: " + neg + "."
+  ].filter(Boolean).join("\n");
 
   var ar = [
     "مقطع سينمائي " + (aspect === "9:16" ? "رأسي ٩:١٦" : aspect === "16:9" ? "أفقي ١٦:٩" : aspect === "1:1" ? "مربع ١:١" : "طولي ٤:٥") +
@@ -1426,30 +1855,33 @@ PS.prompt = function (clip, ctx) {
     "الكادر: " + clip.shot_ar + ".",
     clip.presenter
       ? "الشخصية: " + charLine + ". قفل الشخصية: نفس الوش واللحية والنضارة والجسم في كل مشهد. اللبس: " + clip.wardrobe.ar + "."
-      : "الشخصية: المقدّم مش في الكادر في المشهد ده" + (S.voice ? "، والتعليق الصوتي مستمر فوق الصورة." : "."),
-    "الحركة: " + clip.action + ".",
+      : "الشخصية: مفيش أي شخص في الكادر خالص — العنصر والخامة بس" + (S.voice && !CONS.noVoice ? "، والتعليق الصوتي مستمر فوق الصورة." : "."),
+    "الحركة: " + (clip.action_ar || clip.action) + ".",
     "خطة الحركة بالثانية: " + beatAr + ".",
-    "الخلفية: " + clip.background.ar + " (" + clip.background.en + ").",
+    "الخلفية: " + clip.background.ar + ".",
     "الاوفرلاي والجرافيك: " + clip.hud.map(function (h) { return h.ar; }).join("؛ ") + ". " + R.realism_ar + " " + R.hud_motion_ar,
     "بيانات النشاط في الكادر (إجباري وثابت وواضح): " + bizAr + ".",
-    "الكابشن المحروق بالعربي في التلت السفلي: «" + clip.caption + "» — " + capStyle + ".",
+    "الكابشن المحروق بالعربي في التلت السفلي: «" + clip.caption + "» — " + (R.caption_style_ar || capStyle) + ".",
     "الكاميرا: " + clip.camera_ar + ". " + R.camera_motion_ar,
     "الإضاءة: " + clip.lighting_ar + ". المزاج: " + (PS.V.mood[clip.mood] || {}).ar + ".",
-    "الصوت: " + sfxAr + ". " + (S.voice ? "صوت واحد للسلسلة كلها بنفس النبرة واللهجة. " : ""),
-    "الوصل: " + clip.handoff + " — المشهد اللي قبله بينتهي على " + clip.prev_end + "، وده بيبدأ بنفس اللبس ونفس الإضاءة ونفس العناصر، وبينتهي على " + clip.ends_on + ".",
-    "الستايل: " + (W.style || "") + " الألوان: " + W.palette.ar + "؛ " + W.palette.grade + ".",
+    "الصوت: " + sfxAr + ". " + (S.voice && !CONS.noVoice ? "صوت واحد للسلسلة كلها بنفس النبرة واللهجة. " : ""),
+    "الوصل: " + clip.handoff + "، والمقطع ده بينتهي على " + (clip.ends_on_ar || clip.ends_on) + ".",
+    "الستايل: " + styleAr + " الألوان: " + W.palette.ar + "؛ " + (W.palette.gradeAr || "تصحيح لوني طبيعي") + ".",
+    focusAr ? "التركيز: " + focusAr + "." : "",
     "النبرة: تعليمية ومفيدة — فكرة واحدة لكل مقطع، من غير مبالغة أو وعود.",
-    "الممنوعات: ممنوع ووتر مارك، ممنوع أي كابشن غير المذكور، ممنوع نص إنجليزي غير اللوحات، ممنوع تكرار المقدّم، ممنوع تشويه الإيدين، ممنوع كادر ثابت، ممنوع حروف عربية مش مفهومة."
-  ].join("\n");
+    "الممنوعات: ممنوع ووتر مارك، ممنوع أي كابشن غير المذكور، ممنوع نص إنجليزي غير اللوحات، " +
+      (noPeople ? "ممنوع أي شخص أو وش أو إيدين في الكادر، " : "ممنوع تكرار المقدّم، ممنوع تشويه الإيدين، ") +
+      "ممنوع كادر ثابت، ممنوع حروف عربية مش مفهومة."
+  ].filter(Boolean).join("\n");
 
   var short = "Vertical " + aspect + ", " + Math.round(clip.seconds) + "s, " + clip.shot + ". " +
-    (clip.presenter ? charLine.split(",")[0] + ", " + clip.wardrobe.en : "insert shot, presenter off-frame") + ". " +
+    (clip.presenter ? charLine.split(",")[0] + ", " + clip.wardrobe.en : (noPeople ? "no people in frame, object and material only" : "insert shot, presenter off-frame")) + ". " +
     "Action: " + clip.action + ". Background: " + clip.background.en.split(":")[0] + ". " +
     "Overlay: " + clip.hud.slice(0, 2).map(function (h) { return h.en.split(",")[0]; }).join("; ") + ". " +
     "Burned-in Arabic caption: «" + clip.caption + "». " +
     "Phone " + B.phone + " on a small metal plate " + clip.background.plate + " + website " + B.site + ", both legible and static. " +
     "Camera: " + clip.camera_en + ". Light: " + clip.lighting_en + ". " + sfxEn + ". " +
-    "Camera always moving, overlay always alive, one burned-in Arabic caption, no watermark, no face or wardrobe drift.";
+    "Camera always moving, overlay alive but simple, one burned-in Arabic caption, no watermark" + (noPeople ? ", no people at all" : ", no face or wardrobe drift") + ".";
 
   return { en: en, ar: ar, short: short };
 };
@@ -1537,6 +1969,9 @@ PS.manifest = function (model, cfg) {
       total_clips: M.stats.clips,
       total_seconds: M.stats.seconds,
       caption_dialect: S.dialect, prompt_language: S.lang, target_generator: S.target,
+      constraints_from_brief: M.parsed.constraints || {},
+      constraints_list_ar: M.parsed.constraintsList || [],
+      people_in_frame: !!M.people,
       tone: S.tone, has_voice_over: !!S.voice, has_end_card: !!S.endcard
     },
     "3_world": {
@@ -1799,6 +2234,8 @@ PS.workbook = function (model, cfg) {
   kv("المنصة", S.platform); kv("الأبعاد", S.aspect); kv("الدقة", S.res); kv("الفريمات", A(S.fps));
   kv("لهجة الكابشن", S.dialect === "egy" ? "مصري عامّي" : S.dialect === "gulf" ? "خليجي" : "فصيح");
   kv("المولّد المستهدف", S.target); kv("نبرة المحتوى", S.tone);
+  kv("شروط اتفكّت من الموضوع", (M.parsed.constraintsList || []).join(" · ") || "مفيش");
+  kv("أشخاص في الكادر", M.people ? "أيوه — مقدّم واحد ثابت" : "لأ — مشاهد عنصر وخامة بس");
   kv("تاريخ التوليد", U.nowStamp());
   kv("قاعدة البيانات في كل مشهد", B.phone + " — " + B.site + " — " + B.name);
   sheets.push({
@@ -1972,7 +2409,7 @@ PS.workbook = function (model, cfg) {
         seconds: +$("s-seconds").value, aspect: $("s-aspect").value, res: $("s-res").value,
         fps: +$("s-fps").value, platform: $("s-platform").value, tone: $("s-tone").value,
         dialect: $("s-dialect").value, lang: $("s-lang").value, target: $("s-target").value,
-        character: $("s-character").value.trim(), style: $("s-style").value.trim(),
+        character: $("s-character").value.trim(), character_ar: $("s-character-ar").value.trim(), style: $("s-style").value.trim(),
         presenter: $("s-presenter").checked, endcard: $("s-endcard").checked,
         voice: $("s-voice").checked, broll: $("s-broll").checked
       }
@@ -2019,6 +2456,13 @@ PS.workbook = function (model, cfg) {
       stepsState(c.topic ? 3 : 2);
       $("chip-biz").innerHTML = "النشاط: <b>" + (c.business.name ? U.esc(c.business.name) : "—") + "</b>";
       $("chip-topic").innerHTML = "الموضوع: <b>" + (c.topic ? U.esc(c.topic.slice(0, 40)) : "—") + "</b>";
+      var warn = $("biz-warn");
+      if (warn) {
+        var looksLikeTopic = c.business.name && c.topic && (c.business.name.length > 45 ||
+          (c.topic.indexOf(c.business.name) !== -1 && c.business.name.split(" ").length > 4));
+        warn.style.display = looksLikeTopic ? "inline" : "none";
+        warn.textContent = looksLikeTopic ? "اسم النشاط شكله زي الموضوع — اتأكد إن ده اسم النشاط فعلًا (بيظهر على البادج واللوحات)." : "";
+      }
     } else {
       st.textContent = "جاهز — اضغط «ولّد المنظومة كاملة»";
       stepsState(4);
@@ -2152,6 +2596,7 @@ PS.workbook = function (model, cfg) {
           if (s[key] !== undefined && $(k)) $(k).value = s[key];
         });
         if (s.character) $("s-character").value = s.character;
+        if (s.character_ar) $("s-character-ar").value = s.character_ar;
         if (s.style) $("s-style").value = s.style;
         $("s-presenter").checked = s.presenter !== false;
         $("s-endcard").checked = s.endcard !== false;
@@ -2203,6 +2648,11 @@ PS.workbook = function (model, cfg) {
       row("المجال المكتشف", W.ar + " — " + W.id) + row("الجمهور", state.cfg.audience || "—") +
       row("المستوى", state.cfg.level) + row("الهدف", state.cfg.goal || "—") + '</dl>' +
       '<div class="pills" style="margin-top:12px">' + W.locations.map(function (l) { return '<span class="pill">' + U.esc(l.ar) + '</span>'; }).join("") + '</div></div>';
+    if (M.constraintsList && M.constraintsList.length) {
+      html += '<div class="card"><h2>شروط اتفكّت من الموضوع وبتتنفذ</h2><div class="pills" style="margin-top:10px">' +
+        M.constraintsList.map(function (x) { return '<span class="pill">' + U.esc(x) + '</span>'; }).join("") +
+        '</div><p class="hint" style="margin-top:10px">' + (M.people ? "المقدّم بيظهر في المشاهد." : "مفيش أي شخص في الكادر: مشاهد العنصر والخامة بس، والبرومبت السالب بيمنع أي وش أو إيدين.") + '</p></div>';
+    }
     html += '<div class="card"><h2>بيانات النشاط في كل مقطع</h2><dl class="kv" style="margin-top:10px">' +
       row("اسم النشاط", B.name) + row("صاحب النشاط", B.owner) + row("التليفون", B.phone) + row("الموقع", B.site) + '</dl>' +
       '<p class="hint" style="margin-top:10px">اللوحات دي ثابتة في كل مقطع، وكارت ختام كل حلقة فيه الأربعة مع بعض.</p></div>';
